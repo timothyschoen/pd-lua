@@ -2465,6 +2465,27 @@ static int pdlua_outlet(lua_State *L)
     return 0;
 }
 
+/** Send each atom of a list to its own inlet, like Pd's obj_list(). */
+static int pdlua_inletlist(lua_State *L)
+{
+    t_pdlua *o = lua_touserdata(L, 1);
+    int count;
+    lua_settop(L, 2);
+    t_atom *atoms = pdlua_popatomtable(L, &count, o);
+    if (!o || !atoms) return 0;
+    // inlets 2..n first, the leftmost last
+    for (int j = 1; j <= count; j++) {
+        int i = j % count;
+        if (i >= o->inlets) continue;
+        t_pd *in = (t_pd *)o->in[i];
+        if (atoms[i].a_type == A_FLOAT) pd_float(in, atoms[i].a_w.w_float);
+        else if (atoms[i].a_type == A_SYMBOL) pd_symbol(in, atoms[i].a_w.w_symbol);
+        else pd_pointer(in, atoms[i].a_w.w_gpointer);
+    }
+    free(atoms);
+    return 0;
+}
+
 /** Send a message from a Lua object to a Pd receiver. */
 static int pdlua_send(lua_State *L)
 /**< Lua interpreter state.
@@ -3132,6 +3153,9 @@ static void pdlua_init(lua_State *L)
     lua_settable(L, -3);
     lua_pushstring(L, "_outlet");
     lua_pushcfunction(L, pdlua_outlet);
+    lua_settable(L, -3);
+    lua_pushstring(L, "_inletlist");
+    lua_pushcfunction(L, pdlua_inletlist);
     lua_settable(L, -3);
     lua_pushstring(L, "_createreceive");
     lua_pushcfunction(L, pdlua_receive_new);

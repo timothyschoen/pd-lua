@@ -529,7 +529,17 @@ function pd.Class:destruct()
   pd._destroy(self._object)
 end
 
+local function has_selector_method(self, inlet, sel)
+  return type(self[string.format("in_%d_%s", inlet, sel)]) == "function" or type(self["in_n_" .. sel]) == "function"
+end
+
+local atom_selector = { number = "float", string = "symbol", userdata = "pointer" }
+
 function pd.Class:dispatch(inlet, sel, atoms)
+  -- Pd's default methods: bang/float/symbol/pointer fall back to list, empty and one-atom lists the other way
+  local alt = sel == "list" and (#atoms == 0 and "bang" or #atoms == 1 and atom_selector[type(atoms[1])])
+      or (sel == "bang" or sel == "float" or sel == "symbol" or sel == "pointer") and "list"
+  if alt and not has_selector_method(self, inlet, sel) and has_selector_method(self, inlet, alt) then sel = alt end
   local m = self[string.format("in_%d_%s", inlet, sel)]
   if type(m) == "function" then
     if sel == "bang"    then return m(self)           end
@@ -555,6 +565,10 @@ function pd.Class:dispatch(inlet, sel, atoms)
   m = self["in_n"]
   if type(m) == "function" then
     return m(self, inlet, sel, atoms)
+  end
+  -- like Pd's obj_list(), spread an unhandled list over the inlets
+  if inlet == 1 and sel == "list" and #atoms > 1 then
+    return pd._inletlist(self._object, atoms)
   end
   self:error(
      string.format("no method for `%s' at inlet %d of Lua object `%s'",
