@@ -364,7 +364,7 @@ static int pdlua_loader_legacy (t_canvas *canvas, char *name, char *path);
 __declspec(dllexport)
 #endif
 #ifdef PLUGDATA
-void pdlua_setup(const char *datadir, char *versbuf, int versbuf_length);
+void pdlua_setup(const char *datadir, char *versbuf, int versbuf_length, void (*text_bounds)(int, const char *, float *, float *));
 #else
 void pdlua_setup (void);
 #endif
@@ -3546,7 +3546,7 @@ void pdlua_instance_setup()
 __declspec(dllexport)
 #endif
 #ifdef PLUGDATA
-void pdlua_setup(const char *datadir, char *versbuf, int versbuf_length)
+void pdlua_setup(const char *datadir, char *versbuf, int versbuf_length, void (*text_bounds)(int, const char *, float *, float *))
 #else
 void pdlua_setup(void)
 #endif
@@ -3611,6 +3611,7 @@ void pdlua_setup(void)
 #ifdef PLUGDATA
     extern int canvas_getswitchedon(t_canvas *);
     canvas_sr_fn = canvas_getsr;
+    plugdata_text_bounds = text_bounds;
     canvas_length_fn = canvas_getsignallength;
     canvas_switch_fn = canvas_getswitchedon;
     g_signal_setmultiout = &signal_setmultiout;
@@ -3709,8 +3710,8 @@ void pdlua_setup(void)
 
 #ifndef LUA_USE_JIT
 #ifdef PLUGDATA
-    void pdluajit_setup(const char *datadir, char *versbuf, int versbuf_length);
-    pdluajit_setup(datadir, versbuf + strlen(versbuf), versbuf_length - strlen(versbuf));
+    void pdluajit_setup(const char *datadir, char *versbuf, int versbuf_length, void (*text_bounds)(int, const char *, float *, float *));
+    pdluajit_setup(datadir, versbuf + strlen(versbuf), versbuf_length - strlen(versbuf), text_bounds);
 #else
     void pdluajit_setup();
     pdluajit_setup();

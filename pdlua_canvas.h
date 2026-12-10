@@ -2,7 +2,7 @@
 #define CANVAS_MT "pdlua.Canvas"
 
 #ifdef PLUGDATA
-void plugdata_text_bounds(int size, const char *text, float *width, float *height);
+static void (*plugdata_text_bounds)(int size, const char *text, float *width, float *height);
 #endif
 
 static t_float (*canvas_sr_fn)(t_canvas *);
