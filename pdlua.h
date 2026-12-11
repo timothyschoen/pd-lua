@@ -92,6 +92,7 @@ typedef struct _pdlua_gfx
     struct pdlua_proxycanvas *proxycanvas;
 #else
     int current_layer;
+    t_clock *repaint_clock; // Runs a repaint() that was requested from inside a paint method
     int is_selected;
     void(*pdlua_gfx_select)(void* o, int state);
     void(*plugdata_draw_callback)(void*, int, t_symbol*, int, t_atom*); // Callback to perform drawing in plugdata

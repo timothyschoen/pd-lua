@@ -126,13 +126,28 @@ static void pdlua_gfx_free(t_pdlua_gfx *gfx) {
         freebytes(gfx->images_last_used, gfx->num_images * sizeof(uint32_t));
     }
 #endif
+#else
+    if (gfx->repaint_clock) clock_free(gfx->repaint_clock);
 #endif
 }
+
+#ifdef PLUGDATA
+static void pdlua_gfx_repaint_do(t_pdlua *o, int firsttime, int layer);
+static void pdlua_gfx_repaint_tick(t_pdlua *o) { pdlua_gfx_repaint_do(o, 0, 0); }
+#endif
 
 /* Run the Lua paint methods. layer 0 paints every layer. */
 static void pdlua_gfx_repaint_do(t_pdlua *o, int firsttime, int layer) {
 #ifndef PLUGDATA
     o->gfx.first_draw = firsttime;
+#else
+    /* plugdata paints right away, so a repaint() from inside a paint method waits a frame */
+    if (o->gfx.current_layer > 0) {
+        if (!o->gfx.repaint_clock)
+            o->gfx.repaint_clock = clock_new(o, (t_method)pdlua_gfx_repaint_tick);
+        clock_delay(o->gfx.repaint_clock, 1000. / 60.);
+        return;
+    }
 #endif
     lua_getglobal(__L(), "pd");
     lua_getfield (__L(), -1, "_repaint");
@@ -147,6 +162,8 @@ static void pdlua_gfx_repaint_do(t_pdlua *o, int firsttime, int layer) {
     lua_pop(__L(), 1); /* pop the global "pd" */
 #ifndef PLUGDATA
     o->gfx.first_draw = 0;
+#else
+    o->gfx.current_layer = -1; /* a failed paint never reaches end_paint */
 #endif
 }
 
@@ -187,7 +204,7 @@ static void pdlua_queue_repaint(t_pdlua *o, int firsttime, int layer) {
     }
 }
 #else
-static void pdlua_gfx_cancel_repaint(t_pdlua *o) { (void)o; }
+static void pdlua_gfx_cancel_repaint(t_pdlua *o) { if (o->gfx.repaint_clock) clock_unset(o->gfx.repaint_clock); }
 #endif
 
 static void pdlua_gfx_repaint(t_pdlua *o, int firsttime) {
