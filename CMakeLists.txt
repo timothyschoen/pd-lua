@@ -40,14 +40,33 @@ if(NOT TARGET luajit_build)
       WORKING_DIRECTORY ${LUAJIT_DIR}
       COMMENT "Building LuaJIT (static)")
   else()
+    set(LUAJIT_MAKE ${MAKE_EXE} BUILDMODE=static
+        "CFLAGS=-fPIC"
+        MACOSX_DEPLOYMENT_TARGET=10.7
+        XCFLAGS=-DLUAJIT_ENABLE_LUA52COMPAT)
+
+    if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+      # LuaJIT only builds one architecture at a time
+      set(LUAJIT_COMMANDS)
+      set(LUAJIT_SLICES)
+      foreach(arch ${CMAKE_OSX_ARCHITECTURES})
+        list(APPEND LUAJIT_COMMANDS
+          COMMAND ${LUAJIT_MAKE} clean
+          COMMAND ${LUAJIT_MAKE} "TARGET_FLAGS=-arch ${arch}"
+          COMMAND ${CMAKE_COMMAND} -E rename libluajit.a libluajit-${arch}.a)
+        list(APPEND LUAJIT_SLICES libluajit-${arch}.a)
+      endforeach()
+      list(APPEND LUAJIT_COMMANDS COMMAND lipo -create ${LUAJIT_SLICES} -output libluajit.a)
+    else()
+      set(LUAJIT_COMMANDS COMMAND ${LUAJIT_MAKE})
+    endif()
+
     add_custom_command(
       OUTPUT  ${LUAJIT_LIB}
-      COMMAND ${MAKE_EXE} BUILDMODE=static
-              "CFLAGS=-fPIC"
-              MACOSX_DEPLOYMENT_TARGET=10.7
-              XCFLAGS=-DLUAJIT_ENABLE_LUA52COMPAT
+      ${LUAJIT_COMMANDS}
       WORKING_DIRECTORY ${LUAJIT_DIR}
-      COMMENT "Building LuaJIT (static)")
+      COMMENT "Building LuaJIT (static)"
+      VERBATIM)
   endif()
 
   add_custom_target(luajit_build DEPENDS ${LUAJIT_LIB})
